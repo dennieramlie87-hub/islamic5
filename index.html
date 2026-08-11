@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Islamic Studies Quiz Quest</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --sky-blue: #5C94FC;
+            --ground-brown: #C84C0C;
+            --brick-dark: #887000;
+            --coin-gold: #F8D820;
+            --text-dark: #000000;
+            --text-light: #FFFFFF;
+        }
+
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #000;
+            color: var(--text-light);
+            overflow: hidden; /* Prevent scrolling, act like a game screen */
+            touch-action: manipulation; /* Prevent double-tap zoom on mobile */
+        }
+
+        .pixel-text {
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .nes-container {
+            border: 4px solid var(--text-light);
+            background-color: var(--sky-blue);
+            padding: 1rem;
+            position: relative;
+        }
+        
+        .nes-container.is-dark {
+            background-color: #212529;
+        }
+
+        /* 8-bit Button Styling */
+        .nes-btn {
+            display: inline-block;
+            text-align: center;
+            vertical-align: middle;
+            cursor: pointer;
+            padding: 10px 15px;
+            background-color: #e7e7e7;
+            color: var(--text-dark);
+            border: 4px solid #000;
+            box-shadow: inset -4px -4px 0px 0px #adb5bd;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            transition: transform 0.1s;
+        }
+
+        .nes-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        .nes-btn.is-primary {
+            background-color: #209cee;
+            box-shadow: inset -4px -4px 0px 0px #0056b3;
+            color: white;
+        }
+        
+        .nes-btn.is-success {
+            background-color: #92cc41;
+            box-shadow: inset -4px -4px 0px 0px #4b7c0f;
+            color: white;
+        }
+
+        .nes-btn.is-error {
+            background-color: #e76e55;
+            box-shadow: inset -4px -4px 0px 0px #8c2022;
+            color: white;
+        }
+
+        /* Input styling */
+        .nes-input, .nes-textarea {
+            width: 100%;
+            padding: 10px;
+            border: 4px solid #000;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.8rem;
+            outline: none;
+            background-color: white;
+            color: black;
+        }
+        
+        .nes-textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        /* Game Scene Elements */
+        #game-screen {
+            background-color: var(--sky-blue);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Ground pattern using CSS gradients */
+        .ground-area {
+            height: 15vh;
+            background-color: var(--ground-brown);
+            background-image: 
+                linear-gradient(45deg, var(--brick-dark) 25%, transparent 25%), 
+                linear-gradient(-45deg, var(--brick-dark) 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, var(--brick-dark) 75%), 
+                linear-gradient(-45deg, transparent 75%, var(--brick-dark) 75%);
+            background-size: 40px 40px;
+            background-position: 0 0, 0 20px, 20px -20px, -20px 0px;
+            border-top: 4px solid #000;
+            width: 100%;
+            position: absolute;
+            bottom: 0;
+            z-index: 10;
+        }
+
+        /* Scenery */
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 20px;
+            opacity: 0.8;
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+        }
+
+        /* The Question Block */
+        .q-block {
+            width: 50px;
+            height: 50px;
+            background-color: #F8B800;
+            border: 4px solid #000;
+            box-shadow: inset -4px -4px 0px 0px #C84C0C, inset 4px 4px 0px 0px #FCE898;
+            position: absolute;
+            top: 30vh;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            color: #C84C0C;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 5;
+            transition: transform 0.1s;
+        }
+
+        .q-block.hit {
+            background-color: #8B4513; /* Empty block color */
+            color: transparent;
+            box-shadow: inset -4px -4px 0px 0px #5C2E00, inset 4px 4px 0px 0px #A0522D;
+            transform: translate(-50%, -10px);
+        }
+
+        /* Character (Player) */
+        .player {
+            font-size: 3rem; /* Using emoji for simplicity but stylized */
+            position: absolute;
+            bottom: 15vh;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            transition: bottom 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .player.jumping {
+            bottom: calc(30vh - 40px); /* Jump up to block */
+        }
+
+        /* Coin Animation */
+        .coin-anim {
+            width: 30px;
+            height: 40px;
+            background-color: var(--coin-gold);
+            border: 4px solid #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 30vh;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 4;
+            opacity: 0;
+        }
+
+        @keyframes float-up {
+            0% { top: 30vh; opacity: 1; }
+            50% { top: 15vh; opacity: 1; transform: translateX(-50%) rotateY(180deg); }
+            100% { top: 10vh; opacity: 0; transform: translateX(-50%) rotateY(360deg); }
+        }
+
+        .coin-anim.active {
+            animation: float-up 0.6s ease-out forwards;
+        }
+
+        /* UI Overlays */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            z-index: 30;
+            font-size: 0.8rem;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .dialog-box {
+            position: absolute;
+            bottom: 20vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            z-index: 40;
+            background: white;
+            border: 6px solid black;
+            border-radius: 10px;
+            padding: 1.5rem;
+            color: black;
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.5);
+        }
+
+        .dialog-tail {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 20px solid black;
+        }
+        .dialog-tail::after {
+            content: '';
+            position: absolute;
+            top: -24px;
+            left: -11px;
+            border-left: 11px solid transparent;
+            border-right: 11px solid transparent;
+            border-top: 15px solid white;
+        }
+
+        /* Screens */
+        .screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 50;
+            background-color: rgba(0, 0, 0, 0.85);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        #feedback-toast {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5rem;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s, top 0.5s;
+            text-shadow: 2px 2px 0px #000;
+        }
+        
+        .show-toast {
+            opacity: 1 !important;
+            top: 35% !important;
+            animation: bounce 0.5s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translate(-50%, -50%); }
+            50% { transform: translate(-50%, -70%); }
+        }
+
+        .part-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            background: #e76e55;
+            color: white;
+            border: 2px solid black;
+            font-size: 0.6rem;
+            margin-bottom: 10px;
+        }
+
+        /* MCQs button styles */
+        .mcq-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .mcq-btn {
+            text-align: left;
+            padding: 12px;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="screen active nes-container is-dark">
+        <h1 class="text-3xl md:text-5xl mb-8 text-yellow-300 pixel-text leading-relaxed">ISLAMIC STUDIES<br>QUIZ QUEST</h1>
+        <p class="mb-8 text-sm md:text-base leading-loose max-w-lg">
+            Journey through 30 Multiple Choice Challenges covering The Unseen, Angels, Books, and Messengers.<br><br>
+            Collect coins 🪙 and don't lose all your lives ❤️!
+        </p>
+        <button class="nes-btn is-primary text-xl" onclick="startGame()">PRESS START</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="screen nes-container is-dark">
+        <h1 class="text-4xl text-red-500 mb-4 pixel-text">GAME OVER</h1>
+        <p class="mb-4 text-xl">Coins: <span id="final-score-fail">0</span> 🪙</p>
+        <p class="mb-8 text-sm text-gray-300">You ran out of lives. Review your notes and try again!</p>
+        <button class="nes-btn" onclick="resetGame()">TRY AGAIN</button>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="win-screen" class="screen nes-container is-dark">
+        <h1 class="text-4xl text-green-400 mb-4 pixel-text">LEVEL CLEARED!</h1>
+        <p class="mb-4 text-xl">Score: <span id="final-score-win">0</span> 🪙</p>
+        <p class="mb-8 text-sm text-yellow-200">Alhamdulillah! You have mastered this lesson.</p>
+        <button class="nes-btn is-success" onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+
+    <!-- Main Game UI -->
+    <div id="game-screen">
+        <!-- HUD -->
+        <div id="hud">
+            <div>
+                <p>SCORE</p>
+                <p id="score-display">000000</p>
+            </div>
+            <div class="text-center">
+                <p>WORLD</p>
+                <p id="world-display">1-1</p>
+            </div>
+            <div class="text-right">
+                <p>LIVES</p>
+                <p id="lives-display">❤️❤️❤️</p>
+            </div>
+        </div>
+
+        <!-- Scenery (Decorative) -->
+        <div class="cloud" style="top: 10%; left: 20%; width: 100px; height: 30px;"></div>
+        <div class="cloud" style="top: 25%; left: 70%; width: 150px; height: 40px;"></div>
+
+        <!-- Interactive Elements -->
+        <div id="question-block" class="q-block">?</div>
+        <div id="coin" class="coin-anim"></div>
+        <div id="player" class="player">🏃‍♂️</div>
+
+        <!-- Feedback Toast (e.g. +100, or CORRECT) -->
+        <div id="feedback-toast" class="text-yellow-300">CORRECT!</div>
+
+        <!-- Dialog Box for Question -->
+        <div class="dialog-box" id="dialog-box" style="display: none;">
+            <div class="dialog-tail"></div>
+            <span id="part-indicator" class="part-badge">PART A</span>
+            <p id="question-text" class="text-sm md:text-base leading-relaxed mb-4">Question goes here...</p>
+            
+            <!-- Input Area: Changes based on question type -->
+            <div id="input-area" class="w-full">
+                <!-- Rendered dynamically via JS -->
+            </div>
+            
+            <div id="correct-answer-display" class="mt-4 p-2 bg-yellow-100 border-2 border-yellow-500 text-xs hidden">
+                <span class="font-bold text-red-600">Correct Answer:</span> <span id="correct-text" class="text-black"></span>
+            </div>
+        </div>
+
+        <!-- Ground -->
+        <div class="ground-area"></div>
+    </div>
+
+    <script>
+        // Sound Engine using Tone.js
+        let synth;
+        let isAudioInitialized = false;
+
+        function initAudio() {
+            if (!isAudioInitialized) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                // Adjust volume
+                synth.volume.value = -10; 
+                Tone.start();
+                isAudioInitialized = true;
+            }
+        }
+
+        const sounds = {
+            coin: () => {
+                if(!synth) return;
+                const osc = new Tone.Oscillator({ type: "square", frequency: 987.77 }).toDestination(); // B5
+                osc.start().stop("+0.1");
+            },
+            jump: () => {
+                if(!synth) return;
+                const filter = new Tone.Filter(400, "lowpass").toDestination();
+                const osc = new Tone.Oscillator({ type: "square", frequency: 150 }).connect(filter);
+                osc.frequency.rampTo(600, 0.2);
+                osc.start().stop("+0.2");
+            },
+            bump: () => { // Wrong answer sound
+                if(!synth) return;
+                const osc = new Tone.Oscillator({ type: "square", frequency: 100 }).toDestination();
+                osc.frequency.rampTo(50, 0.2);
+                osc.start().stop("+0.2");
+            },
+            powerup: () => { // Win sound
+                if(!synth) return;
+                const now = Tone.now();
+                synth.triggerAttackRelease(["E4", "G4", "C5"], "8n", now);
+                synth.triggerAttackRelease(["G4", "C5", "E5"], "8n", now + 0.2);
+            }
+        };
+
+        // Quiz Data combining all 3 parts
+        const quizData = [
+            // PART A: Fill in the blank (converted to MCQ)
+            { 
+                part: 'PART A: Knowledge of the Unseen', 
+                type: 'mcq', 
+                q: "Allah is 'Ālimul Ghayb wash-Shahādah, which means He is the Knower of the ________ and the seen.", 
+                options: { A: "future", B: "unseen", C: "past" },
+                a: "B" 
+            },
+            { 
+                part: 'PART A: Senses', 
+                type: 'mcq', 
+                q: "Allah has given us ________ senses to understand the world we live in.", 
+                options: { A: "five", B: "six", C: "seven" },
+                a: "A" 
+            },
+            { 
+                part: 'PART A: Revealed Books', 
+                type: 'mcq', 
+                q: "The ________ is the only revealed book that has been left exactly as it is, without any additions or deletions for 1,400 years.", 
+                options: { A: "Tawrat", B: "Injil", C: "Qur'an" },
+                a: "C" 
+            },
+            { 
+                part: 'PART A: Angels', 
+                type: 'mcq', 
+                q: "Angels are a very special creation of Allah, and they are made from ________.", 
+                options: { A: "fire", B: "clay", C: "light" },
+                a: "C" 
+            },
+            { 
+                part: 'PART A: Angels', 
+                type: 'mcq', 
+                q: "Exactly ________ angels visit al-Baytul Ma'mūr day and night.", 
+                options: { A: "10,000", B: "50,000", C: "70,000" },
+                a: "C" 
+            },
+            { 
+                part: 'PART A: Messengers', 
+                type: 'mcq', 
+                q: "A ________ is a messenger who receives a brand new sharī'ah (set of laws) from Allah.", 
+                options: { A: "Rasul", B: "Nabi", C: "Wali" },
+                a: "A" 
+            },
+            { 
+                part: 'PART A: Messengers', 
+                type: 'mcq', 
+                q: "The Prophet Muhammad is known as the ________ of the prophets, which means he is the final one.", 
+                options: { A: "First", B: "Seal", C: "Leader" },
+                a: "B" 
+            },
+            { 
+                part: 'PART A: Unseen Knowledge', 
+                type: 'mcq', 
+                q: "No one knows what they will earn ________, as this is part of the unseen knowledge that only Allah holds.", 
+                options: { A: "tomorrow", B: "next year", C: "in paradise" },
+                a: "A" 
+            },
+            { 
+                part: 'PART A: Angels', 
+                type: 'mcq', 
+                q: "When we make a prayer, the angels are listening and they say ________ to our du'ā's.", 
+                options: { A: "Subhanallah", B: "Amin", C: "Alhamdulillah" },
+                a: "B" 
+            },
+            { 
+                part: 'PART A: Unseen Knowledge', 
+                type: 'mcq', 
+                q: "Surely, only Allah has the knowledge of when the ________ Hour will take place.", 
+                options: { A: "First", B: "Golden", C: "Last" },
+                a: "C" 
+            },
+
+            // PART B: True / False (converted to MCQ)
+            { 
+                part: 'PART B: Unseen World', 
+                type: 'mcq', 
+                q: "Why do Jinns and angels belong to the unseen world?", 
+                options: { A: "They are invisible.", B: "They exist beyond our five senses.", C: "They live in space." },
+                a: "B" 
+            },
+            { 
+                part: 'PART B: Messengers', 
+                type: 'mcq', 
+                q: "Is a Nabī a prophet who receives a completely new set of laws (sharī'ah)?", 
+                options: { A: "Yes, always.", B: "No, a Nabi continues a previous message.", C: "Only sometimes." },
+                a: "B" 
+            },
+            { 
+                part: 'PART B: Unseen Knowledge', 
+                type: 'mcq', 
+                q: "Who knows what is in the wombs and in which land a person will die?", 
+                options: { A: "Angels", B: "Prophets", C: "Only Allah" },
+                a: "C" 
+            },
+            { 
+                part: 'PART B: Angels', 
+                type: 'mcq', 
+                q: "During the Battle of Badr, what did Allah send down to help the 313 Muslims win?", 
+                options: { A: "Rain", B: "Angels", C: "Weapons" },
+                a: "B" 
+            },
+            { 
+                part: 'PART B: False Prophets', 
+                type: 'mcq', 
+                q: "How many great liars did Prophet Muhammad warn would come claiming to be prophets?", 
+                options: { A: "10", B: "30", C: "50" },
+                a: "B" 
+            },
+
+            // PART C: Essay (Converted to MCQ)
+            { 
+                part: 'PART C: Battle of Badr', 
+                type: 'mcq', 
+                q: "The Muslims only had 313 men during the Battle of Badr. Who did Allah send down to help them win?", 
+                options: { A: "Birds", B: "Angels", C: "Jinns" },
+                a: "B"
+            },
+            { 
+                part: 'PART C: Du\'a', 
+                type: 'mcq', 
+                q: "Yusuf makes a du'ā' (prayer) to Allah for his family. What special word do the angels say when we make a du'ā'?", 
+                options: { A: "Amin", B: "Insha'Allah", C: "Masha'Allah" },
+                a: "A"
+            },
+            { 
+                part: 'PART C: Messengers', 
+                type: 'mcq', 
+                q: "What is the difference between a Rasūl and a Nabī when it comes to bringing new laws (sharī'ah)?", 
+                options: { A: "Both bring new laws.", B: "A Rasul brings new laws, a Nabi does not.", C: "A Nabi brings new laws, a Rasul does not." },
+                a: "B"
+            },
+            { 
+                part: 'PART C: Guardian Angels', 
+                type: 'mcq', 
+                q: "Aisha feels scared walking in the dark but remembers she has 'guardian angels.' What is the job of a guardian angel?", 
+                options: { A: "To grant wishes.", B: "To write down good deeds.", C: "To protect from harm by Allah's command." },
+                a: "C"
+            },
+            { 
+                part: 'PART C: The Qur\'an', 
+                type: 'mcq', 
+                q: "Fatimah learns that many old books were changed by people over time. How many years has the Qur'ān stayed exactly the same without a single word changing?", 
+                options: { A: "500 years", B: "1,000 years", C: "1,400 years" },
+                a: "C"
+            },
+            { 
+                part: 'PART C: False Prophets', 
+                type: 'mcq', 
+                q: "Who claimed himself to be a next prophet from India?", 
+                options: { A: "Mirza Ghulam Ahmad", B: "Musaylimah", C: "Sajah" },
+                a: "A"
+            },
+            { 
+                part: 'PART C: The Test of Three', 
+                type: 'mcq', 
+                q: "Who were the three people tested by Allah when He sent an angel to see their gratitude after receiving His blessings?", 
+                options: { A: "A king, a farmer, and a merchant.", B: "A leper, a blind man, and a bald-headed man.", C: "Three travelers from Syria." },
+                a: "B"
+            },
+            { 
+                part: 'PART C: The Test of Three', 
+                type: 'mcq', 
+                q: "Which animals were given to each of them by Allah through the angel He sent?", 
+                options: { A: "A horse, a donkey, and a mule.", B: "A camel, a cow, and a sheep.", C: "A goat, a chicken, and a dog." },
+                a: "B"
+            },
+            { 
+                part: 'PART C: The Test of Three', 
+                type: 'mcq', 
+                q: "Who passed Allah’s test through the angel by being willing to give away his property because he believed that everything he had belonged to Allah?", 
+                options: { A: "The formerly blind man.", B: "The formerly bald man.", C: "The former leper." },
+                a: "A"
+            },
+            { 
+                part: 'PART C: Al-Qayyum', 
+                type: 'mcq', 
+                q: "What can you do in your daily life as a student to show that you believe Allah is Al-Qayyum (The Maintainer)?", 
+                options: { A: "Only study on weekends.", B: "Trust Allah, pray for help, and know He maintains everything.", C: "Stop studying and just pray." },
+                a: "B"
+            },
+
+            // Extra 5 Questions to make 30 total
+             { 
+                part: 'PART D: Bonus Questions', 
+                type: 'mcq', 
+                q: "What is the name of the angel responsible for bringing revelation to the Prophets?", 
+                options: { A: "Mika'il", B: "Jibril", C: "Israfil" },
+                a: "B"
+            },
+            { 
+                part: 'PART D: Bonus Questions', 
+                type: 'mcq', 
+                q: "Which Prophet was swallowed by a large fish/whale?", 
+                options: { A: "Yunus (Jonah)", B: "Musa (Moses)", C: "Isa (Jesus)" },
+                a: "A"
+            },
+            { 
+                part: 'PART D: Bonus Questions', 
+                type: 'mcq', 
+                q: "What was the name of the book revealed to Prophet Dawud (David)?", 
+                options: { A: "Tawrat", B: "Injil", C: "Zabur" },
+                a: "C"
+            },
+            { 
+                part: 'PART D: Bonus Questions', 
+                type: 'mcq', 
+                q: "The Ka'bah in Makkah was built by which Prophet and his son?", 
+                options: { A: "Ibrahim and Isma'il", B: "Adam and Seth", C: "Nuh and Shem" },
+                a: "A"
+            },
+            { 
+                part: 'PART D: Bonus Questions', 
+                type: 'mcq', 
+                q: "What does the attribute 'Al-Khaliq' mean?", 
+                options: { A: "The Provider", B: "The Creator", C: "The Most Merciful" },
+                a: "B"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let lives = 3;
+        let isProcessing = false;
+
+        // DOM Elements
+        const screens = {
+            start: document.getElementById('start-screen'),
+            game: document.getElementById('game-screen'),
+            over: document.getElementById('game-over-screen'),
+            win: document.getElementById('win-screen')
+        };
+        
+        const ui = {
+            score: document.getElementById('score-display'),
+            world: document.getElementById('world-display'),
+            lives: document.getElementById('lives-display'),
+            dialogBox: document.getElementById('dialog-box'),
+            partIndicator: document.getElementById('part-indicator'),
+            questionText: document.getElementById('question-text'),
+            inputArea: document.getElementById('input-area'),
+            correctAnswerDisplay: document.getElementById('correct-answer-display'),
+            correctText: document.getElementById('correct-text'),
+            player: document.getElementById('player'),
+            qBlock: document.getElementById('question-block'),
+            coin: document.getElementById('coin'),
+            toast: document.getElementById('feedback-toast')
+        };
+
+        function startGame() {
+            initAudio();
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = 3;
+            updateHUD();
+            
+            // Hide all screens, show game
+            Object.values(screens).forEach(s => s.classList.remove('active'));
+            ui.dialogBox.style.display = 'block';
+            
+            loadQuestion();
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        function updateHUD() {
+            ui.score.innerText = score.toString().padStart(6, '0');
+            // Format level as World X-Y
+            let world = Math.floor(currentQuestionIndex / 5) + 1;
+            let level = (currentQuestionIndex % 5) + 1;
+            if(currentQuestionIndex >= quizData.length) { world = "End"; level = ""; }
+            ui.world.innerText = `${world}-${level}`;
+            ui.lives.innerText = '❤️'.repeat(lives);
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= quizData.length) {
+                handleWin();
+                return;
+            }
+
+            isProcessing = false;
+            const qData = quizData[currentQuestionIndex];
+            
+            // Reset visual states
+            ui.qBlock.classList.remove('hit');
+            ui.correctAnswerDisplay.classList.add('hidden');
+            ui.partIndicator.innerText = qData.part;
+            
+            // Change color based on part
+            if(qData.part.includes('A')) ui.partIndicator.style.background = '#209cee';
+            else if(qData.part.includes('B')) ui.partIndicator.style.background = '#92cc41';
+            else ui.partIndicator.style.background = '#e76e55';
+
+            ui.questionText.innerText = qData.q;
+            ui.inputArea.innerHTML = ''; // Clear previous input
+
+            if (qData.type === 'mcq') {
+                ui.inputArea.innerHTML = `
+                    <div class="mcq-container">
+                        <button class="nes-btn mcq-btn" onclick="submitAnswer('A')">A. ${qData.options.A}</button>
+                        <button class="nes-btn mcq-btn" onclick="submitAnswer('B')">B. ${qData.options.B}</button>
+                        <button class="nes-btn mcq-btn" onclick="submitAnswer('C')">C. ${qData.options.C}</button>
+                    </div>
+                `;
+            }
+            
+            updateHUD();
+        }
+
+        function submitAnswer(selectedOption) {
+            if (isProcessing) return;
+            isProcessing = true;
+
+            const qData = quizData[currentQuestionIndex];
+            let isCorrect = false;
+
+            if (qData.type === 'mcq') {
+                isCorrect = (selectedOption === qData.a);
+            }
+
+            // Lock input
+            ui.inputArea.style.opacity = '0.5';
+            ui.inputArea.style.pointerEvents = 'none';
+
+            if (isCorrect) {
+                handleCorrect();
+            } else {
+                handleIncorrect(qData);
+            }
+        }
+
+        function handleCorrect() {
+            // Animations
+            sounds.jump();
+            ui.player.classList.add('jumping');
+            
+            setTimeout(() => {
+                ui.qBlock.classList.add('hit');
+                sounds.coin();
+                ui.coin.classList.add('active');
+                
+                score += 100;
+                updateHUD();
+                
+                showToast("+100", "text-yellow-300");
+
+                setTimeout(() => {
+                    ui.player.classList.remove('jumping');
+                    setTimeout(() => {
+                        ui.coin.classList.remove('active');
+                        ui.inputArea.style.opacity = '1';
+                        ui.inputArea.style.pointerEvents = 'auto';
+                        currentQuestionIndex++;
+                        loadQuestion();
+                    }, 500);
+                }, 300);
+
+            }, 250); // delay to sync hit with jump peak
+        }
+
+        function handleIncorrect(qData) {
+            sounds.bump();
+            lives--;
+            updateHUD();
+            
+            // Shake effect for player
+            ui.player.style.transform = 'translateX(-50%) rotate(-10deg)';
+            setTimeout(() => ui.player.style.transform = 'translateX(-50%) rotate(10deg)', 100);
+            setTimeout(() => ui.player.style.transform = 'translateX(-50%) rotate(-10deg)', 200);
+            setTimeout(() => ui.player.style.transform = 'translateX(-50%) rotate(0deg)', 300);
+
+            showToast("MISS!", "text-red-500");
+
+            // Show correct answer
+            ui.correctAnswerDisplay.classList.remove('hidden');
+            if (qData.type === 'mcq') {
+                ui.correctText.innerText = `${qData.a}: ${qData.options[qData.a]}`;
+            }
+
+            setTimeout(() => {
+                ui.inputArea.style.opacity = '1';
+                ui.inputArea.style.pointerEvents = 'auto';
+                
+                if (lives <= 0) {
+                    handleGameOver();
+                } else {
+                    currentQuestionIndex++;
+                    loadQuestion();
+                }
+            }, 3000); // Give them 3 seconds to read the correct answer
+        }
+
+        function showToast(text, colorClass) {
+            ui.toast.innerText = text;
+            ui.toast.className = `text-2xl pixel-text ${colorClass} show-toast`;
+            setTimeout(() => {
+                ui.toast.classList.remove('show-toast');
+            }, 1000);
+        }
+
+        function handleGameOver() {
+            ui.dialogBox.style.display = 'none';
+            screens.over.classList.add('active');
+            document.getElementById('final-score-fail').innerText = score;
+        }
+
+        function handleWin() {
+            sounds.powerup();
+            ui.dialogBox.style.display = 'none';
+            screens.win.classList.add('active');
+            document.getElementById('final-score-win').innerText = score;
+        }
+
+    </script>
+</body>
+</html>
